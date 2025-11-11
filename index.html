@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Admin — Produtos</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ruslan+Display&display=swap" rel="stylesheet">
+  </head>
+
+  <body>
+    <main class="container">
+      <h1>Admin — Produtos</h1>
+
+      <section class="form-wrap">
+        <h2>Adicionar / Editar produto</h2>
+        <form id="product-form">
+          <input type="hidden" id="product-id" />
+
+          <label>
+            Nome<br />
+            <input id="name" required />
+          </label>
+
+          <label>
+            Descrição<br />
+            <input id="description" />
+          </label>
+
+          <label>
+            Preço<br />
+            <input id="price" type="number" step="0.01" required />
+          </label>
+
+          <div class="buttons">
+            <button type="submit">Salvar</button>
+            <button type="button" id="cancel">Cancelar</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="list-wrap">
+        <h2>Lista de Produtos</h2>
+        <table id="products-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Nome</th>
+              <th>Preço</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </section>
+    </main>
+
+    <script>
+      const API = "http://localhost:3000/api/products";
+
+      async function fetchProducts() {
+        try {
+          const res = await fetch(API);
+          const data = await res.json();
+
+          console.log("Resposta da API:", data); 
+
+
+          if (!Array.isArray(data)) {
+            throw new Error("A resposta da API não é uma lista de produtos");
+          }
+
+          const tbody = document.querySelector("#products-table tbody");
+          tbody.innerHTML = "";
+
+          data.forEach((p) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+              <td>${p.id}</td>
+              <td>${p.name}</td>
+              <td>${Number(p.price).toFixed(2)}</td>
+              <td>
+                <button data-id="${p.id}" class="edit">Editar</button>
+                <button data-id="${p.id}" class="delete">Excluir</button>
+              </td>
+            `;
+            tbody.appendChild(tr);
+          });
+        } catch (err) {
+          alert("Erro ao carregar produtos: " + err.message);
+          console.error("Erro ao carregar produtos:", err);
+        }
+      }
+
+      async function submitForm(e) {
+        e.preventDefault();
+
+        const id = document.getElementById("product-id").value;
+        const payload = {
+          name: document.getElementById("name").value,
+          description: document.getElementById("description").value,
+          price: parseFloat(document.getElementById("price").value),
+        };
+
+        try {
+          const url = id ? `${API}/${id}` : API;
+          const method = id ? "PUT" : "POST";
+
+          const res = await fetch(url, {
+            method,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+
+          if (!res.ok) {
+            const errData = await res.json();
+            throw new Error(errData.error || "Erro desconhecido");
+          }
+
+          resetForm();
+          await fetchProducts();
+        } catch (err) {
+          alert("Erro ao salvar produto: " + err.message);
+          console.error(err);
+        }
+      }
+
+      function resetForm() {
+        document.getElementById("product-form").reset();
+        document.getElementById("product-id").value = "";
+      }
+
+      document
+        .getElementById("product-form")
+        .addEventListener("submit", submitForm);
+      document.getElementById("cancel").addEventListener("click", resetForm);
+
+      document
+        .querySelector("#products-table tbody")
+        .addEventListener("click", async (e) => {
+          const id = e.target.dataset.id;
+          if (!id) return;
+
+          if (e.target.classList.contains("edit")) {
+            const res = await fetch(`${API}/${id}`);
+            const p = await res.json();
+            document.getElementById("product-id").value = p.id;
+            document.getElementById("name").value = p.name;
+            document.getElementById("description").value = p.description || "";
+            document.getElementById("price").value = p.price;
+          }
+
+          if (e.target.classList.contains("delete")) {
+            if (confirm("Confirma exclusão do produto?")) {
+              await fetch(`${API}/${id}`, { method: "DELETE" });
+              await fetchProducts();
+            }
+          }
+        });
+
+      fetchProducts();
+    </script>
+  </body>
+</html>
